@@ -38,7 +38,7 @@ class NeakasaAPIData:
     autoForceInit: bool
     bIntrptRangeDet: bool
     stayTime: int
-    lastUse: int
+    lastUse: Optional[int]
     cat_list: list[object] = field(default_factory=list)
     record_list: list[object] = field(default_factory=list)
 
@@ -128,6 +128,14 @@ class NeakasaCoordinator(DataUpdateCoordinator):
         return await self._devicePropertiesCache.get_or_update(fetch)
 
     @staticmethod
+    def _last_use_date(devicedata) -> Optional[int]:
+        """Return the time of the last cat visit in ms, or None if not reported.
+
+        The cloud API can omit catLeft, e.g. right after the device was bound again.
+        """
+        return (devicedata.get('catLeft') or {}).get('time')
+
+    @staticmethod
     def _parse_device_data(devicedata, records, newLastUseDate) -> NeakasaAPIData:
         """Build NeakasaAPIData from a raw getDeviceProperties() response.
 
@@ -172,7 +180,7 @@ class NeakasaCoordinator(DataUpdateCoordinator):
         try:
             devicedata = await self._getDeviceProperties()
             
-            newLastUseDate = devicedata['catLeft']['time']
+            newLastUseDate = self._last_use_date(devicedata)
 
             if self.lastUseDate != newLastUseDate:
                 self._recordsCache.mark_as_stale()
@@ -197,7 +205,7 @@ class NeakasaCoordinator(DataUpdateCoordinator):
                 # Retry the data fetch after reconnection
                 devicedata = await api.getDeviceProperties(self.deviceid)
                 # Continue with the rest of the data processing...
-                newLastUseDate = devicedata['catLeft']['time']
+                newLastUseDate = self._last_use_date(devicedata)
                 if self.lastUseDate != newLastUseDate:
                     self._recordsCache.mark_as_stale()
                 self.lastUseDate = newLastUseDate
@@ -220,7 +228,7 @@ class NeakasaCoordinator(DataUpdateCoordinator):
                     # Retry the data fetch after reconnection
                     devicedata = await api.getDeviceProperties(self.deviceid)
                     # Continue with the rest of the data processing...
-                    newLastUseDate = devicedata['catLeft']['time']
+                    newLastUseDate = self._last_use_date(devicedata)
                     if self.lastUseDate != newLastUseDate:
                         self._recordsCache.mark_as_stale()
                     self.lastUseDate = newLastUseDate

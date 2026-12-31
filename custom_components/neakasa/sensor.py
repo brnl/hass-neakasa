@@ -182,5 +182,7 @@ class NeakasaTimestampSensor(CoordinatorEntity):
     
     @property
     def state(self):
-        timestamp = getattr(self.coordinator.data, self.data_key) / 1000
-        return datetime.fromtimestamp(timestamp)
+        timestamp = getattr(self.coordinator.data, self.data_key)
+        if timestamp is None:
+            return None
+        return datetime.fromtimestamp(timestamp / 1000)
